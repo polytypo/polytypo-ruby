@@ -2,7 +2,7 @@
 
 **Order:** 25. **Default:** on (off through spec 1.32.0). **Modes:** text, html, markdown, yaml.
 **Spec version:** 0.5.0 (new rule; split out of `dashes`); §3.2a (closed-up symbols) new in 1.3.0;
-on by default in 1.33.0.
+on by default in 1.33.0; G1 and G2 read `symbols`' output in 1.33.1.
 
 ---
 
@@ -125,9 +125,21 @@ where it said `L`/`R`:
 All five guards must pass:
 
 - **G1 — no letter adjacency.** `before` is not in `LETTER`. (`MP3-4`, `H2-2` rejected. `COVID-19`
-  is already rejected earlier, because `cp[L]` is `D`, a letter, not a digit.)
+  is already rejected earlier, because `cp[L]` is `D`, a letter, not a digit.) Since 1.33.1 a
+  `before` of U+00D7 is rejected too when the code point at the index immediately left of that U+00D7
+  is a `DIGIT`. That one read is raw, not an effective neighbour (the exception to dashes.md §3.2b):
+  `symbols` never matches a digit and an `x` with a U+2060 between them, so `1⁠×2-5` converts.
+  The sign is what `symbols` (order 60) writes for the `x` of `1x2-5`, a `LETTER` on the first
+  pass; without this `1×2-5` converted on the second. The cost: a hand-typed `2×3-4` is left
+  alone. A spaced `2 x 3-4` is
+  not affected, since its `before` is the space.
 - **G2 — no chain.** `before` is not in `DASH` and not in `INERT-DASH`; `after` is not in `DASH`
   and not in `INERT-DASH`. This protects `2026-08-15`, `978-3-16-148410-0` and `212-555-1234`.
+  Since 1.33.1 `before` is not U+00B1 either: `symbols` (order 60) writes it in place of `+/-`,
+  whose hyphen is the dash this guard saw on the first pass, so `±5-10`, `±5 - 10` and
+  `±5%-10%` are left alone. In `± 5-10` `before` is the space, so this guard passes; where
+  `dash.range` is spaced (`bg`, `hr`, `sk`) and the token is tight, T1 (dashes.md §3.2 step 8)
+  still declines it, as it must: `+/- 5-10` drifted there through 1.33.0.
   **This guard reads the input as it stood before this rule (or `dashes`) made any edit in this
   pipeline pass** — see §4's note on why `ranges` runs before `dashes`: evaluating G2 against an
   adjacency `dashes` just created (by removing a space next to this token) rather than against
@@ -276,12 +288,12 @@ conversion loss therefore also lands in `fr`, `fr-CA`, `it`, `nl`, `pt-BR`, `pt-
 worse trade than a conversion nobody has asked for in seven locales.
 
 **The accepted cost, stated plainly.** Widening candidacy moves tokens **out of** `dashes`, and
-`ranges` is off by default, so text that `dashes` used to change now changes only when a caller
-turns `ranges` on — and in the ten locales whose `dash.range` is `"none"`, not even then:
+`ranges` was off by default until spec 1.33.0, so through 1.32.0 text that `dashes` used to change
+changed only when a caller turned `ranges` on — and in the locales whose `dash.range` is `"none"`, not even then:
 `$15 - $20` gave `$15 — $20` in `fr` through spec 1.2.0 and is a permanent no-op from 1.3.0. The affected shapes are the **spaced and multi-hyphen** ones, because a lone
 tight hyphen between two non-spaces was never converted by `dashes` either: `$15 - $20` gave
-`$15—$20` in `en-US` before this section and is a no-op with default options after it, while
-`$15-$20` was already a no-op and now converts when `ranges` is on. That is the same behaviour `$15 - 20` has had since spec 0.5.0 — the
+`$15—$20` in `en-US` before this section and, through 1.32.0, was a no-op with default options
+after it, while `$15-$20` was already a no-op and converts when `ranges` is on. That is the same behaviour `$15 - 20` has had since spec 0.5.0 — the
 change makes the two consistent rather than introducing an inconsistency — and the alternative is
 worse than the cost: declining `$15-$20` does not leave `$15–20`, it leaves `$15-$20`, a hyphen
 where every reading of every source above wants a dash.
@@ -365,7 +377,7 @@ indistinguishable choices.
 
 **`ranges` converts `Figure 5-10` to `Figure 5⁠–⁠10`** (by default since 1.33.0), exactly as it
 converts a genuine range, and likewise `ISSN 2307-3047` and a level score `1-1`. This is not an oversight this document is unaware of — it is the
-residual ambiguity §1 names as the reason the rule is opt-in. Leaving `ranges` on is a choice to
+residual ambiguity §1 names as the reason the rule was opt-in. Leaving `ranges` on is a choice to
 accept that an identifier or compound label sharing the digit-hyphen-digit shape will be
 converted alongside genuine ranges; the caller has no bounded, cited mechanism this project can
 offer to tell the two apart (§1), and `rules: {ranges: false}` is the way out. A future spec version could add a cited, closed `dash.labelWords` list

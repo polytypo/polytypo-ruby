@@ -2,7 +2,9 @@
 
 **Order:** 30. **Default:** on. **Modes:** text, html, markdown, yaml.
 **Spec version:** 0.6.0 (0.2.0 for everything except the 0.5.0/0.6.0 changes noted inline and in
-§8 History), amended in **1.3.0**: §1 and §3.4's statement of what belongs to `ranges`, §3.2a's
+§8 History), amended in **1.33.1**: §3.2 steps 7 and 8 read U+00B1 as the hyphen `symbols` consumed and step 8's p1 reads
+an effective neighbour, and in
+**1.3.0**: §1 and §3.4's statement of what belongs to `ranges`, §3.2a's
 re-entry condition, and §3.2 steps 7 and 8, all for [ranges.md](ranges.md) §3.2a's closed-up
 symbols, and again in **1.18.0**: the value `"em-paired"` and its own algorithm, §3.4a; `el` adopts it in **1.19.0** (§6).
 
@@ -205,6 +207,11 @@ U+2011 they meant it.
    `before`/`after`, which may be a dash belonging to a _different_ token, and normalising
    that other token to a spaced form replaces the dash with a space and flips the range
    verdict on the next run.
+   **U+00B1 left of a cluster (spec 1.33.1).** If the code point immediately left of `C` is
+   U+00B1, count one maximal run more. `symbols` (order 60) writes that sign in place of `+/-`,
+   whose U+002D was the first run of the cluster on the first pass; without the count
+   `+/-5--word` came out as `±5--word` and the next pass converted the `--`. A U+00B1 typed by
+   the author is read the same way, so `±5--word` is left alone.
    `2026-08-15`, `978-3-16-148410-0`, `212-555-1234`, `a—0–0` and `1914-1918—annexation` are
    all single clusters with more than one dash run, and are all inert in their entirety.
    **`CLOSED-SYMBOL` is deliberately not in this alphabet (spec 1.3.0).** Widening a range
@@ -232,7 +239,10 @@ U+2011 they meant it.
    - **left:** if `cp[L]` is in `DIGIT`, let `D` be the maximal `DIGIT` run ending at `L` and
      starting at index `d`. Reading **effective neighbours** (§3.2b) outward from `d`: if the
      first is in `DASH` ∪ `INERT-DASH`, **or** the first is in `SPACE` ∪ `NOBREAK-SPACE` and the
-     second is in `DASH` ∪ `INERT-DASH`, emit nothing for this token.
+     second is in `DASH` ∪ `INERT-DASH`, emit nothing for this token. Since 1.33.1, on this side
+     only, U+00B1 counts as a member of that set: the hyphen of `+/- 5--word` sat there before
+     `symbols` (order 60) replaced `+/-` with the sign. The right side needs no such reading,
+     because `+/-` begins with U+002B, which was never a dash.
    - **right:** if `cp[R]` is in `DIGIT`, let `D` be the maximal `DIGIT` run starting at `R`
      and ending at index `d`. Reading **effective neighbours** (§3.2b) outward from `d` — the
      same reading the left branch uses, and the one §3.2b already requires of "the two-code-point
@@ -248,8 +258,12 @@ U+2011 they meant it.
    At **two** positions per side, one `CLOSED-SYMBOL` is therefore stepped over rather than read:
 
    - **p1, between the token and the run.** If `cp[L]` (resp. `cp[R]`) is in `CLOSED-SYMBOL` and
-     the code point beyond it is in `DIGIT`, the branch proceeds as though `L` (resp. `R`) were
-     that digit. Without p1 the branch is skipped outright, because its gate is `cp[L]`/`cp[R]`
+     the effective neighbour (§3.2b) beyond it is in `DIGIT`, the branch proceeds as though `L`
+     (resp. `R`) were that digit. A U+2060 between the symbol and the digit is stepped over
+     (spec 1.33.1): [ranges.md](ranges.md) §3.2a matches an outer symbol across it, so in
+     `5%--5⁠%--a` the second token stands beside a range member, and a raw read let it become
+     spaced and the first token convert on the next pass. This is p1 only: the candidacy walk of
+     ranges.md §3.2a is unchanged. Without p1 the branch is skipped outright, because its gate is `cp[L]`/`cp[R]`
      ∈ `DIGIT`: `a--$1 - $1` is the witness.
    - **p2, at the far end of the run.** The outward walk from `d` steps over one `CLOSED-SYMBOL`
      before reading its first and second neighbours. Witness: `a--15% - 20%`, where the walk
@@ -424,7 +438,7 @@ meant digit-flanked) is never processed by `dashes` — not converted, not
 declined-and-then-reconsidered, simply never reached. This holds **unconditionally**, whether `ranges` is enabled or not (§1).
 `ranges` disabled does not mean the token falls back to parenthetical treatment; it means nothing
 in the pipeline touches it at all, and `5-10`, `Figure 5-10`, `9-11` and `7-11` are all
-byte-identical no-ops with default options.
+byte-identical no-ops with `ranges` disabled.
 
 The section number is kept, not renumbered away, for the same reason §3.2 step 2a keeps its
 number after being retired: several documents (this one's own §4, §6, §7; `ranges.md`;
@@ -533,7 +547,7 @@ segment. A `BREAK` is **not** a segment boundary.
 - *Not a stroke*, and not counted: a run with `k > 3`; a range candidate (§3.3, ranges.md §3.2),
   decided by its flanks alone, **whether or not the run is symmetric** (`5 -10` is a candidate);
   a single hyphen-shaped run (U+002D, U+2010, U+2212) with `lsp = rsp = 0`, which is a compound;
-  and the U+002D of the literal sequence `+/-`, which `symbols` (order 80) turns into `±`.
+  and the U+002D of the literal sequence `+/-`, which `symbols` (order 60) turns into `±`.
 - *Counted and eligible:* every other run that passes steps 5, 6 and 7, §3.2a, P4 and P5 and is
   either symmetric (`lsp = rsp`) or a **single U+2014** spaced on one side only.
 - *Counted and ineligible:* every other run — including a stroke at the start or end of a line
@@ -768,6 +782,9 @@ not apply and the argument is rebuilt on the three facts a segment verdict reads
   `DASH`; `symbols` rewrites `+/-` into `±`, which is why that hyphen is *not a stroke* above;
   `nbsp` changes only U+0020 into `NOBREAK-SPACE`, which can make a stroke ineligible but moves
   no segment boundary, because a terminal closes a segment before either.
+  Through spec 1.33.0 the `+/-` case was not closed: that hyphen, though no stroke, made a
+  neighbouring stroke ineligible through the cluster guard (`a —+/-5—b`). Steps 7 and 8 read
+  U+00B1 in its place under every style, `"em-paired"` included (spec 1.33.1).
 
 The one direction that would break idempotency is "declined → converted" on the second pass. It
 needs a counted stroke to disappear or a segment boundary to move; neither can happen.
@@ -830,8 +847,10 @@ create a dash token, alter a spacing verdict, or revive a declined one. This is 
 in [pipeline-idempotency.md](pipeline-idempotency.md) §5.1a, discharged structurally rather than
 case by case. `hyphen` (R₄) converts some U+002D to U+2011: no verdict changes, because a U+002D
 `hyphen` claims is intra-word and `dashes` had already declined it under P1, and because step 6
-and the cluster alphabet treat `DASH` and `INERT-DASH` alike. `quotes` (R₅), `apostrophe` (R₆) and
-`symbols` (R₇) emit characters in none of this rule's classes and never change spacing. `ranges`
+and the cluster alphabet treat `DASH` and `INERT-DASH` alike. `quotes` (R₅) and `apostrophe` (R₆) emit
+characters in none of this rule's classes and never change spacing. `symbols` (R₇) never changes
+spacing either. Its U+00D7 is in none of this rule's classes; its U+00B1
+replaces a span holding a U+002D, and steps 7 and 8 read the sign as that hyphen (spec 1.33.1). `ranges`
 (order 25, runs earlier in the same pass) is covered by §5.3 above.
 
 ### 5.5 Conclusion
@@ -878,7 +897,7 @@ normative source for what happens to that same input when `ranges` is explicitly
 | 3g  | `Call 555-1234`                               | ⟶                                     | digit-flanked; also declined by `ranges` itself when enabled — see [ranges.md](ranges.md) §6 row 3g                                                                           |
 | 3h  | `Call 1-800 now`                              | ⟶                                     | digit-flanked; also declined by `ranges` itself when enabled — see [ranges.md](ranges.md) §6 row 3h                                                                           |
 | 3i  | `the 2020-24 season`                          | ⟶                                     | digit-flanked; also declined by `ranges` itself when enabled — see [ranges.md](ranges.md) §6 row 3i                                                                           |
-| 3j  | `Figure 5-10`                                 | ⟶                                     | digit-flanked — never reaches `dashes` (§1, §3.3), so this compound label is a byte-identical no-op with default options. See [ranges.md](ranges.md) §5 and §6 row 3j for the documented, opt-in-only limitation |
+| 3j  | `Figure 5-10`                                 | ⟶                                     | digit-flanked — never reaches `dashes` (§1, §3.3), so `dashes` leaves this compound label byte-identical; `ranges`, on by default since 1.33.0, converts it. See [ranges.md](ranges.md) §5 and §6 row 3j for that documented limitation |
 | 4   | `A well-known e-mail address`                 | ⟶                                     | P1: bare hyphen, unspaced                                                                                                                                                      |
 | 5   | `COVID-19 and ISO 8859-1`                     | ⟶                                     | `COVID-19`: `cp[L]` is a letter, P1's compound-word guard declines it. `ISO 8859-1`: digit-flanked — never reaches `dashes` (§1, §3.3); see [ranges.md](ranges.md) §6 row 5 for what `ranges` does with the digit-flanked token when explicitly enabled (G4 rejects it there, 4 vs 1) |
 | 6   | `Released 2026-08-15, ISBN 978-3-16-148410-0` | ⟶                                     | digit-flanked — never reaches `dashes` (§1, §3.3); see [ranges.md](ranges.md) §6 row 6 (G2 chain rejects both there when `ranges` is enabled)                                 |
@@ -966,7 +985,7 @@ authorial choice across an entire corpus.
 | 41  | `de-DE` | `Der Plan—falls es einen gibt—fällt.`  | `Der Plan – falls es einen gibt – fällt.` | an em dash typed by the author; de-DE's parenthetical is `en-spaced`, so both the length (em → en) and the spacing (tight → spaced) are corrected. Under 0.1.0's guard, and under the briefly-shipped 0.2.0 narrowing, this row stayed unchanged — retiring the guard outright is what converts it |
 | 42  | `en-US` | `a-–b`                                 | `a—b`                              | a **mixed run** of `DASH` glyphs is a single token, promoted exactly as the equivalent hyphen run (`a--b`) would be — P3 admits a `k = 2` run regardless of spacing                                                          |
 | 43  | `en-US` | `1914–1918`                            | ⟶                                 | digit-flanked — never reaches `dashes` (§1, §3.3); already correctly a no-op under default options regardless. See [ranges.md](ranges.md) §6 row 43 for `ranges`' own behaviour (also a no-op here, since the token is already exactly `en-tight`) when explicitly enabled |
-| 44  | `en-US` | `1914-1918`                            | ⟶                                 | digit-flanked — never reaches `dashes` (§1, §3.3); a byte-identical no-op with default options. See [ranges.md](ranges.md) §6 row 44 for what `ranges` does with this input when explicitly enabled (converts and binds) |
+| 44  | `en-US` | `1914-1918`                            | ⟶                                 | digit-flanked — never reaches `dashes` (§1, §3.3); `dashes` leaves it byte-identical. See [ranges.md](ranges.md) §6 row 44 for what `ranges`, on by default since 1.33.0, does with this input (converts and binds) |
 
 ### The joiner-transparency repair — §3.2b, dashes.md's current scope
 
