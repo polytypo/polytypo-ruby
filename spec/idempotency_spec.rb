@@ -96,6 +96,30 @@ RSpec.describe "idempotency" do
     expect(broken).to eq([])
   end
 
+  # pipeline-idempotency.md 6, the "signs" tier (spec 1.33.1): `symbols` removes a letter or a
+  # hyphen that `ranges` and `dashes` have already judged, and `+/-` is one symbol of the alphabet.
+  # The tier's bound is 7 per locale, about 34 million inputs; CI runs 5 for every locale and the
+  # full 7 for the two below (spaced parenthetical dash; spaced range dash). An unchanged first
+  # pass is a fixed point already, since transform is pure.
+  signs_full_depth = %w[en-GB bg]
+
+  it "is idempotent over the signs tier, every locale" do
+    alphabet = ["1", "x", "-", " ", "%", "a", "+/-"]
+    broken = []
+    locales.each do |locale|
+      bounded_strings(alphabet, signs_full_depth.include?(locale) ? 7 : 5) do |text|
+        next if broken.length >= 10
+
+        once = Polytypo.transform(text, locale: locale)
+        next if once == text
+
+        twice = Polytypo.transform(once, locale: locale)
+        broken << "#{locale}: #{text.inspect} -> #{once.inspect} -> #{twice.inspect}" if twice != once
+      end
+    end
+    expect(broken).to eq([])
+  end
+
   # modes.md 5, spec 1.7.0: the "markdown" sweep must also carry a template with a frontmatter
   # block and frontmatter_keys naming a key in it. Such a document has TWO text units (3.1), a
   # composition no single-unit template reaches: the pipeline runs twice and the two edit sets are

@@ -44,6 +44,10 @@ module Polytypo
         LS = 0x2028
         PS = 0x2029
 
+        # Signs `symbols` writes in place of `+/-` and of an `x` between digits.
+        PLUS_MINUS_SIGN = 0x00b1
+        MULTIPLICATION_SIGN = 0x00d7
+
         # dashes.md 3.1 JOINER: U+2060, emitted only around a tight range dash (ranges.md 3.3.1).
         WORD_JOINER = 0x2060
 
@@ -187,7 +191,8 @@ module Polytypo
           stop = e
           stop += 1 while stop < n && cluster_member?(cp[stop])
 
-          runs = 0
+          # U+00B1 left of the cluster stands where `symbols` consumed the U+002D of `+/-`.
+          runs = start.positive? && cp[start - 1] == PLUS_MINUS_SIGN ? 1 : 0
           i = start
           while i < stop
             unless dash_union?(cp[i])
@@ -293,8 +298,10 @@ module Polytypo
           n = cp.length
 
           # Spec 1.3.0, position p1: step over a CLOSED-SYMBOL between the token and the run.
-          left -= 1 if left >= 0 && left < n && closed_up_symbol?(cp[left]) && left.positive? &&
-                       digit?(cp[left - 1])
+          if left >= 0 && left < n && closed_up_symbol?(cp[left])
+            beyond = effective_index(cp, left - 1, -1)
+            left = beyond if beyond && digit?(cp[beyond])
+          end
 
           return false unless left >= 0 && left < n && digit?(cp[left])
 
@@ -304,17 +311,19 @@ module Polytypo
           i1 = effective_index(cp, skip_closed_up_symbol(cp, d - 1, -1), -1)
           one = i1.nil? ? Polytypo::Engine::NONE : cp[i1]
           two = i1.nil? ? Polytypo::Engine::NONE : effective_neighbour(cp, i1 - 1, -1)
-          return true if dash_union?(one)
+          return true if dash_union?(one) || one == PLUS_MINUS_SIGN
 
-          (one == SPACE || no_break_space?(one)) && dash_union?(two)
+          (one == SPACE || no_break_space?(one)) && (dash_union?(two) || two == PLUS_MINUS_SIGN)
         end
 
         # The right half of T1; see spacing_transition_blocked_left?.
         def spacing_transition_blocked_right?(cp, right)
           n = cp.length
 
-          right += 1 if right >= 0 && right < n && closed_up_symbol?(cp[right]) &&
-                        right + 1 < n && digit?(cp[right + 1])
+          if right >= 0 && right < n && closed_up_symbol?(cp[right])
+            beyond = effective_index(cp, right + 1, 1)
+            right = beyond if beyond && digit?(cp[beyond])
+          end
 
           return false unless right >= 0 && right < n && digit?(cp[right])
 

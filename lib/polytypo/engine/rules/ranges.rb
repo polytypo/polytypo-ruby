@@ -54,11 +54,16 @@ module Polytypo
 
           # G1 -- no letter adjacency.
           return false if Polytypo::Engine::UnicodeUtil.letter?(before)
+          # G1 -- U+00D7 behind a digit is the letter x that `symbols` (order 60) converted.
+          if before == DashShared::MULTIPLICATION_SIGN
+            i = DashShared.effective_index(cp, before_from - 1, -1)
+            return false if i&.positive? && DashShared.digit?(cp[i - 1])
+          end
 
           # G2 -- no chain: an ISO date, an ISBN or a phone number always trips this. This guard
           # reads the input as it stood before this rule (or `dashes`) made any edit in this
           # pipeline pass -- ranges.md 4's own reasoning for why `ranges` must run before `dashes`.
-          return false if DashShared.dash_union?(before)
+          return false if DashShared.dash_union?(before) || before == DashShared::PLUS_MINUS_SIGN
           return false if DashShared.dash_union?(after)
 
           # G3 -- not part of a decimal or a path.
